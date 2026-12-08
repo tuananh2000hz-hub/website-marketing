@@ -1,26 +1,27 @@
 #!/usr/bin/env python3
-"""Redraws the red/yellow/white woven (tho cam) pattern as pure vector: SVG + PDF.
-1 unit = 1 mm. One seamless horizontal repeat = 418 x 240 mm."""
+"""Tho cam pattern v2 - stripes redrawn from the close-up photo (IMG_3999).
+Pure vector: SVG + PDF. 1 unit = 1 mm."""
 import sys
 from reportlab.pdfgen import canvas
 from reportlab.lib.colors import HexColor
 
 OUT = sys.argv[1]
 
-RED = "#9B1B30"
-YEL = "#F1B71C"
+# colours sampled by eye from the close-up
+RED = "#A22B3B"     # red field
+MAR = "#78182F"     # maroon / dark red
+BLK = "#2A1A20"     # black-brown
+GRN = "#47A33A"     # bright green
+YEL = "#F2C21A"     # yellow thread
+BLU = "#2B3797"     # navy blue
+WHT = "#EDE8EA"     # off white
 ORG = "#E8902A"
-GRN = "#5BA43A"
-BLU = "#3F4FA0"
-PUR = "#7A2A55"
-DRK = "#3D1C26"
 PNK = "#F4DCE3"
-WHT = "#F8F4F4"
 DRED = "#8A1F3A"
 
 H = 240.0
 CELL = 30.0
-shapes = []  # (kind, ...)
+shapes = []
 
 
 def rect(x, y, w, h, fill):
@@ -35,71 +36,110 @@ def diamond(cx, cy, hw, hh, fill=None, stroke=None, sw=0):
     poly([(cx, cy - hh), (cx + hw, cy), (cx, cy + hh), (cx - hw, cy)], fill, stroke, sw)
 
 
+def dashes(x, w, color, length=2.6, gap=1.0, offset=0.0):
+    y = offset
+    while y < H:
+        rect(x, y, w, min(length, H - y), color)
+        y += length + gap
+
+
+# ---------------- diamond bands (unchanged) ----------------
 def dotted_edge(x, w, base, dot, step=3.0):
     rect(x, 0, w, H, base)
-    n = int(H / step)
-    for i in range(n):
+    for i in range(int(H / step)):
         rect(x + w / 2 - 0.6, i * step + step / 2 - 0.6, 1.2, 1.2, dot)
 
 
 def yellow_band(x0):
     w = 40.0
-    rect(x0, 0, w, H, YEL)
-    dotted_edge(x0, 4, WHT, DRK)
-    dotted_edge(x0 + w - 4, 4, WHT, DRK)
-    inner_x, inner_w = x0 + 4, w - 8
-    cx = inner_x + inner_w / 2
+    rect(x0, 0, w, H, "#F1B71C")
+    dotted_edge(x0, 4, WHT, "#3D1C26")
+    dotted_edge(x0 + w - 4, 4, WHT, "#3D1C26")
+    ix, iw = x0 + 4, w - 8
+    cx = ix + iw / 2
     for i in range(int(H / CELL)):
         cy = i * CELL + CELL / 2
-        diamond(cx, cy, inner_w / 2 - 0.6, CELL / 2 - 0.6, None, DRK, 2.0)
-        diamond(cx, cy, inner_w / 2 - 6, CELL / 2 - 6, DRK)
-        diamond(cx, cy, 2.2, 2.2, YEL)
-        # little corner triangles to interlock cells
-        for sx in (inner_x, inner_x + inner_w):
-            diamond(sx, i * CELL, 3, 3, DRK)
+        diamond(cx, cy, iw / 2 - 0.6, CELL / 2 - 0.6, None, "#3D1C26", 2.0)
+        diamond(cx, cy, iw / 2 - 6, CELL / 2 - 6, "#3D1C26")
+        diamond(cx, cy, 2.2, 2.2, "#F1B71C")
+        for sx in (ix, ix + iw):
+            diamond(sx, i * CELL, 3, 3, "#3D1C26")
     return w
 
 
 def white_band(x0):
     w = 30.0
-    rect(x0, 0, w, H, WHT)
+    rect(x0, 0, w, H, "#F8F4F4")
     rect(x0 + 1.5, 0, 1.3, H, DRED)
     rect(x0 + w - 2.8, 0, 1.3, H, DRED)
-    inner_x, inner_w = x0 + 4, w - 8
-    cx = inner_x + inner_w / 2
+    ix, iw = x0 + 4, w - 8
+    cx = ix + iw / 2
     for i in range(int(H / CELL)):
         cy = i * CELL + CELL / 2
-        diamond(cx, cy, inner_w / 2, CELL / 2 - 0.8, None, DRED, 1.6)
-        diamond(cx, cy, inner_w / 2 - 4.5, CELL / 2 - 6, DRED)
-        diamond(cx, cy, 1.8, 1.8, WHT)
-        for sx in (inner_x, inner_x + inner_w):
+        diamond(cx, cy, iw / 2, CELL / 2 - 0.8, None, DRED, 1.6)
+        diamond(cx, cy, iw / 2 - 4.5, CELL / 2 - 6, DRED)
+        diamond(cx, cy, 1.8, 1.8, "#F8F4F4")
+        for sx in (ix, ix + iw):
             diamond(sx, i * CELL, 2.2, 2.2, DRED)
     return w
 
 
-# stripe group (from band outward); (colour, relative width, dotted?)
-GROUP = [
-    (PNK, 2.5, False), (DRK, 1.2, False), (PNK, 3, False), (GRN, 6, False),
-    (YEL, 1.6, True), (PNK, 2, False), (BLU, 4, False), (PNK, 2.5, False),
-    (GRN, 3, False), (DRK, 2, False), (ORG, 1.6, True), (PNK, 2, False),
-    (PUR, 3, False), (PNK, 1.5, False),
+# ---------------- stripe types ----------------
+def solid(x, w, c):
+    rect(x, 0, w, H, c)
+
+
+def stitch(x, w):
+    """maroon strip with two columns of yellow dashes (the yellow 'sewn' line)"""
+    rect(x, 0, w, H, MAR)
+    cw = w * 0.22
+    dashes(x + w * 0.2, cw, YEL, 3.2, 1.3, 0)
+    dashes(x + w * 0.58, cw, YEL, 3.2, 1.3, 2.2)
+
+
+def yellow_lines(x, w):
+    """block of 5 thin yellow dashed lines separated by maroon"""
+    rect(x, 0, w, H, MAR)
+    n = 5
+    lw = w / (n * 2 + 1)
+    for i in range(n):
+        dashes(x + lw * (1 + 2 * i), lw * 1.15, YEL, 3.4, 0.9, (i % 2) * 1.8)
+
+
+def white_dots(x, w):
+    rect(x, 0, w, H, MAR)
+    cw = w * 0.2
+    dashes(x + w * 0.15, cw, WHT, 2.4, 1.0, 0)
+    dashes(x + w * 0.65, cw, WHT, 2.4, 1.0, 1.6)
+
+
+# left of each red field: (type, width, colour)  -- far from red -> near red
+GROUP_L = [
+    ("s", 8, BLK), ("s", 7, GRN), ("stitch", 4, None), ("s", 8, GRN),
+    ("s", 1, BLU), ("s", 10, BLK), ("s", 6, WHT), ("s", 8, MAR),
+    ("s", 1.2, BLU), ("dots", 4, None),
+]
+# right of each red field: near red -> far
+GROUP_R = [
+    ("s", 1.2, BLU), ("s", 1.5, MAR), ("lines", 5.5, None), ("s", 1.2, GRN),
+    ("s", 6, BLU), ("s", 6, MAR),
 ]
 
 
-def stripes(x0, width, reverse=False):
-    items = GROUP[::-1] if reverse else GROUP
-    total = sum(w for _, w, _ in items)
-    k = width / total
+def draw_group(x0, group, scale=1.0):
     x = x0
-    for col, w, dot in items:
-        ww = w * k
-        rect(x, 0, ww, H, col)
-        if dot:
-            step = 3.0
-            for i in range(int(H / step)):
-                rect(x + ww / 2 - 0.55, i * step + step / 2 - 0.55, 1.1, 1.1, DRK)
-        x += ww
-    return width
+    for kind, w, col in group:
+        w *= scale
+        if kind == "s":
+            solid(x, w, col)
+        elif kind == "stitch":
+            stitch(x, w)
+        elif kind == "lines":
+            yellow_lines(x, w)
+        elif kind == "dots":
+            white_dots(x, w)
+        x += w
+    return x - x0
 
 
 def red_field(x0, w):
@@ -108,24 +148,24 @@ def red_field(x0, w):
 
 
 x = 0.0
-SW, RW = 52.0, 70.0
 x += yellow_band(x)
-x += stripes(x, SW)
-x += red_field(x, RW)
-x += stripes(x, SW, True)
-x += white_band(x)
-x += stripes(x, SW)
-x += red_field(x, RW)
-x += stripes(x, SW, True)
+for band in ("white", "yellow_end"):
+    x += draw_group(x, GROUP_L, 1.45)
+    x += red_field(x, 52)
+    x += draw_group(x, GROUP_R, 1.8)
+    if band == "white":
+        x += white_band(x)
 W = x
 print("tile size", W, "x", H)
 
-# ---------- SVG ----------
+
+# ---------------- SVG ----------------
 def f(v):
     return f"{v:.3f}".rstrip("0").rstrip(".")
 
+
 svg = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{f(W)}mm" height="{f(H)}mm" viewBox="0 0 {f(W)} {f(H)}">',
-       '<title>Tho cam pattern - 1 seamless horizontal repeat (418 x 240 mm)</title>',
+       f'<title>Tho cam pattern v2 - 1 seamless horizontal repeat ({f(W)} x {f(H)} mm)</title>',
        f'<defs><clipPath id="c"><rect width="{f(W)}" height="{f(H)}"/></clipPath></defs><g clip-path="url(#c)">']
 for s in shapes:
     if s[0] == "rect":
@@ -141,10 +181,10 @@ for s in shapes:
 svg.append("</g></svg>")
 open(OUT + "/tho-cam-pattern.svg", "w").write("\n".join(svg))
 
-# ---------- PDF ----------
+# ---------------- PDF ----------------
 MM = 72 / 25.4
 c = canvas.Canvas(OUT + "/tho-cam-pattern.pdf", pagesize=(W * MM, H * MM))
-c.setTitle("Tho cam pattern")
+c.setTitle("Tho cam pattern v2")
 c.saveState()
 p = c.beginPath(); p.rect(0, 0, W * MM, H * MM); c.clipPath(p, stroke=0, fill=0)
 for s in shapes:
